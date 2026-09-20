@@ -1,5 +1,9 @@
 import { Suspense, lazy } from "react";
 import type { ProblemSet } from "../../content/problems";
+import type { Mark } from "./ProblemSheet";
+import type { ProblemStat } from "../../stats/selectors";
+
+export type { Mark } from "./ProblemSheet";
 
 /**
  * 問題本文の入口。
@@ -21,6 +25,9 @@ const Answers = lazy(() =>
 const Reference = lazy(() =>
   import("./ProblemSheet").then((m) => ({ default: m.ProblemReference })),
 );
+const Matrix = lazy(() =>
+  import("./ProblemMatrix").then((m) => ({ default: m.ProblemMatrix })),
+);
 
 function Loading() {
   return <p className="py-6 text-center text-sm text-ink-faint">問題を準備中…</p>;
@@ -34,10 +41,32 @@ export function ProblemSheet({ set }: { set: ProblemSet }) {
   );
 }
 
-export function AnswerSheet({ set }: { set: ProblemSet }) {
+export function AnswerSheet({
+  set,
+  marks,
+  onToggle,
+}: {
+  set: ProblemSet;
+  marks?: Mark[];
+  onToggle?: (index: number, correct: boolean) => void;
+}) {
   return (
     <Suspense fallback={<Loading />}>
-      <Answers set={set} />
+      <Answers set={set} marks={marks} onToggle={onToggle} />
+    </Suspense>
+  );
+}
+
+export function ProblemMatrix({
+  set,
+  stats,
+}: {
+  set: ProblemSet | null;
+  stats: ProblemStat[];
+}) {
+  return (
+    <Suspense fallback={<Loading />}>
+      <Matrix set={set} stats={stats} />
     </Suspense>
   );
 }

@@ -32,6 +32,7 @@ function practice(
     created_at: "",
     updated_at: "",
     study_date: date,
+    answers: null,
     exercise_set: {
       id: "e1",
       number: 1,

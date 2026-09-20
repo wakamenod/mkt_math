@@ -8,7 +8,7 @@ import {
   StudyEntryList,
   toStudyEntries,
 } from "../components/session/StudyEntryList";
-import { ProblemReference } from "../components/problems";
+import { ProblemMatrix, ProblemReference } from "../components/problems";
 import { findProblemSet } from "../content/problems";
 import {
   Button,
@@ -20,7 +20,7 @@ import {
 } from "../components/ui";
 import { useAuth } from "../auth/useAuth";
 import { useExerciseSets, useSessions } from "../hooks/queries";
-import { attemptSeries, summarize } from "../stats/selectors";
+import { attemptSeries, problemStats, summarize } from "../stats/selectors";
 import { formatRate, formatTotalDuration } from "../lib/format";
 import { setLabel } from "../types/domain";
 
@@ -44,6 +44,7 @@ export function ExerciseSetDetailPage() {
   const first = attempts[0];
   const latest = attempts[attempts.length - 1];
   const content = findProblemSet(set.category.name, set.number);
+  const problems = problemStats(sessions.data ?? [], setId);
 
   return (
     <>
@@ -133,6 +134,15 @@ export function ExerciseSetDetailPage() {
               title="まだ解いていません"
               hint="「この問題を始める」から計測できます"
             />
+          </Card>
+        )}
+
+        {problems.length > 0 && (
+          <Card
+            title="小問ごとの正誤"
+            subtitle="横は何回目か。× が並ぶ行がつまずいているところ"
+          >
+            <ProblemMatrix set={content} stats={problems} />
           </Card>
         )}
 

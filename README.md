@@ -19,6 +19,7 @@
    - `supabase/migrations/20260915000001_init.sql`
    - `supabase/migrations/20260915000002_rls.sql`
    - `supabase/migrations/20260916000001_video_sessions.sql`
+   - `supabase/migrations/20260920000001_session_answers.sql`
    - `supabase/seed/seed_daisu1.sql`
 3. 検証: 代数1の問題数合計が **101** になること。
    ```sql
@@ -36,6 +37,30 @@ cp .env.example .env.local   # VITE_SUPABASE_URL / VITE_SUPABASE_ANON_KEY を記
 npm install
 npm run dev
 ```
+
+#### 本番に繋がずに動かす（ローカル Supabase）
+
+記録を書き込みながら試すときは、本番ではなくローカルの Supabase を使う。
+Docker が要る。`supabase/migrations` の4本と `supabase/seed/seed_daisu1.sql` は
+起動時に自動で適用される。
+
+```bash
+npx supabase start -x studio,realtime,storage-api,imgproxy,mailpit,edge-runtime,logflare,vector,supavisor,postgres-meta
+```
+
+除外しているのは、このアプリが使わないサービス。全部立てるとメモリを食い、
+非力なマシンではヘルスチェックが通らない。必要なのは DB・認証・REST だけ。
+
+表示された `API_URL` と `ANON_KEY` を `.env.local` に書いて `npm run dev` を
+立て直す。オーナーのアカウントは手で作る（ローカルはサインアップが開いている）。
+
+```bash
+curl -X POST "http://127.0.0.1:54421/auth/v1/signup" \
+  -H "apikey: <ANON_KEY>" -H "Content-Type: application/json" \
+  -d '{"email":"you@example.com","password":"password123"}'
+```
+
+止めるのは `npx supabase stop`。`--no-backup` を付けなければデータは残る。
 
 ### 3. GitHub Pages へのデプロイ
 
@@ -65,6 +90,19 @@ npm run dev
   数えるが、**正答率・1問あたりの秒数・苦手ランキングには一切関わらない**。
   この境界は `src/stats/selectors.ts` の関数シグネチャで表現している
   （正答率系は `SessionWithSet[]` だけを受け取り、時間系だけが両方を受け取る）。
+- **小問ごとの正誤は `sessions.answers`（JSONB）**。別テーブルにしていない。小問は
+  1回の学習に閉じた付属物で単独では参照されず、むしろ `correct_count` と整合して
+  いないと壊れるため。同じ行に置けば「小問の数 = `problem_count_snapshot`」を
+  CHECK で、「`correct_count` = ○ の数」をトリガで強制できる。ビデオを別テーブルに
+  したのは*混ざると壊れる*からだったが、小問は逆に*一緒にないと壊れる*。
+  `answers` が null の回（問題文を起こしていない大分類・この機能より前の記録）は
+  今後も正常な状態で、小問の集計からは黙って除かれる。正解数しか分かっていない回を
+  混ぜても「どれを間違えたか」は増えないため。
+- **`answers` には小問番号も焼き付ける**。表示用データ（`src/content/problems.ts`）は
+  後から編集されうるので、位置だけを頼りにすると過去の「(3)を間違えた」が別の問題を
+  指すようになる。`problem_count_snapshot` と同じ理由。
+- **丸つけは ○ と × の2ボタンで、全問付けるまで保存できない**。トグル1つにすると
+  未入力と × が見分けられず、押し忘れがそのまま不正解として記録されてしまう。
 - **正答率の分母は `sessions.problem_count_snapshot`**。マスタの `problem_count` は使わない。
   後から「この練習問題は実は10問だった」と修正しても、過去の正答率が遡って変わらないようにするため。
 - **日付は JST で確定させる**。`sessions.study_date` が JST の生成列で、ストリークも日次集計も

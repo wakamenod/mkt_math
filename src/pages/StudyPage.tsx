@@ -27,6 +27,7 @@ import {
   type ExerciseSetWithCategory,
   type NewSession,
   type NewVideoSession,
+  type SessionAnswer,
 } from "../types/domain";
 
 interface StoppedResult {
@@ -94,6 +95,8 @@ export function StudyPage() {
     activeSet: ExerciseSetWithCategory,
     correctCount: number,
     note: string,
+    /** 小問ごとの正誤。問題文を起こしていない練習問題では null。 */
+    answers: SessionAnswer[] | null,
   ) => {
     if (!stopped || stopped.target.kind !== "practice" || !user) return;
     const payload: NewSession = {
@@ -106,6 +109,7 @@ export function StudyPage() {
       problem_count_snapshot: activeSet.problem_count,
       created_by: user.id,
       note: note || null,
+      answers,
     };
     createSession.mutate(payload, {
       onSuccess: finish,
@@ -145,6 +149,13 @@ export function StudyPage() {
     const content = activeSet
       ? findProblemSet(activeSet.category.name, activeSet.number)
       : null;
+    // 表示している小問の数と記録の分母がずれているときは小問単位で記録しない。
+    // ずれたまま保存すると DB の「小問の数 = problem_count_snapshot」に弾かれるうえ、
+    // どの小問の記録なのかが分からなくなる（problems.test.ts が見張ってはいる）。
+    const markable =
+      content != null &&
+      activeSet != null &&
+      content.problems.length === activeSet.problem_count;
 
     return (
       <>
@@ -210,12 +221,39 @@ export function StudyPage() {
             label={setLabel(activeSet)}
             problemCount={activeSet.problem_count}
             durationSeconds={stopped.durationSeconds}
-            answers={content && <AnswerSheet set={content} />}
+            answers={
+              content
+                ? ({ marks, onToggle }) =>
+                    markable ? (
+                      <AnswerSheet
+                        set={content}
+                        marks={marks}
+                        onToggle={onToggle}
+                      />
+                    ) : (
+                      <AnswerSheet set={content} />
+                    )
+                : undefined
+            }
+            markable={markable}
             previous={latestAttempt(sessions.data ?? [], activeSet.id)}
             saving={createSession.isPending}
             error={createSession.error}
-            onSave={(correct, note) =>
-              handleSavePractice(activeSet, correct, note)
+            onSave={(correct, note, marks) =>
+              handleSavePractice(
+                activeSet,
+                correct,
+                note,
+                marks && content
+                  ? marks.map((ok, i) => {
+                      // ラベルはこの時点のものを焼き付ける（問題文は後から直りうる）
+                      const label = content.problems[i]?.label;
+                      return label
+                        ? { label, correct: ok }
+                        : { correct: ok };
+                    })
+                  : null,
+              )
             }
             onCancel={() => setStopped(null)}
           />

@@ -2,6 +2,7 @@ import { useState } from "react";
 import { formatDuration, formatIsoDateJp } from "../../lib/format";
 import { Button, ErrorNote } from "../ui";
 import type { AttemptPoint } from "../../stats/selectors";
+import type { Mark } from "../problems";
 
 function Sheet({ children }: { children: React.ReactNode }) {
   return (
@@ -106,14 +107,18 @@ function PreviousAttempt({
 
 /**
  * ストップ直後の入力。
- * 問題演習は「常に全問解く」前提なので入力は正解数のみ。
- * スマホで素早く押せるよう 0..N のボタングリッドにしている。
+ * 問題演習は「常に全問解く」前提なので、入力するのは丸つけの結果だけ。
+ *
+ * 問題文を起こしてある練習問題では、答え一覧の各小問に ○× を付ける
+ * （正解数は ○ の数がそのまま決まるので、数え直して入力する手間がない）。
+ * 問題文が無い練習問題では、従来どおり 0..N の数字グリッドで正解数だけを取る。
  */
 export function ResultEntryDialog({
   label,
   problemCount,
   durationSeconds,
   answers,
+  markable = false,
   previous,
   saving,
   error,
@@ -123,17 +128,46 @@ export function ResultEntryDialog({
   label: string;
   problemCount: number;
   durationSeconds: number;
-  /** 答え合わせの面。正解数を入力する前にここで丸をつける。 */
-  answers?: React.ReactNode;
+  /**
+   * 答え合わせの面。答えを見ながらその場で ○× を付けられるよう、
+   * 丸つけの状態を渡して描いてもらう（中身は遅延読み込みなのでここでは描けない）。
+   */
+  answers?: (marking: {
+    marks: Mark[];
+    onToggle: (index: number, correct: boolean) => void;
+  }) => React.ReactNode;
+  /** 小問ごとに記録できるか。問題文と問題数が揃っているときだけ true。 */
+  markable?: boolean;
   /** 同じ練習問題の直近の記録。初めてなら null。 */
   previous?: AttemptPoint | null;
   saving: boolean;
   error: unknown;
-  onSave: (correctCount: number, note: string) => void;
+  /** marks は小問ごとの正誤。記録できないときは null（正解数だけを保存する）。 */
+  onSave: (
+    correctCount: number,
+    note: string,
+    marks: boolean[] | null,
+  ) => void;
   onCancel: () => void;
 }) {
-  const [correct, setCorrect] = useState<number | null>(null);
+  const [marks, setMarks] = useState<Mark[]>(() =>
+    Array<Mark>(problemCount).fill(null),
+  );
+  const [picked, setPicked] = useState<number | null>(null);
   const [note, setNote] = useState("");
+
+  const unmarked = marks.filter((m) => m === null).length;
+  const markedCorrect = marks.filter((m) => m === true).length;
+  // 未入力を × とみなさない。押し忘れが不正解として記録されてしまうため、
+  // 全部に ○× が付くまで正解数は決まらない＝保存できない。
+  const correct = markable
+    ? unmarked === 0
+      ? markedCorrect
+      : null
+    : picked;
+
+  const toggle = (index: number, value: boolean) =>
+    setMarks((prev) => prev.map((m, i) => (i === index ? value : m)));
 
   return (
     <Sheet>
@@ -152,27 +186,54 @@ export function ResultEntryDialog({
 
       {answers && (
         <div className="mt-4">
-          <p className="mb-2 text-sm font-semibold text-ink">答え合わせ</p>
-          {answers}
+          <div className="mb-2 flex items-center justify-between gap-2">
+            <p className="text-sm font-semibold text-ink">答え合わせ</p>
+            {markable && (
+              <Button
+                variant="secondary"
+                className="px-3 py-1 text-xs"
+                onClick={() => setMarks(Array<Mark>(problemCount).fill(true))}
+              >
+                ぜんぶ○
+              </Button>
+            )}
+          </div>
+          {answers({ marks, onToggle: toggle })}
         </div>
       )}
 
-      <p className="mt-5 text-sm font-semibold text-ink">正解した数は？</p>
-      <div className="mt-2 grid grid-cols-6 gap-2">
-        {Array.from({ length: problemCount + 1 }, (_, i) => (
-          <button
-            key={i}
-            onClick={() => setCorrect(i)}
-            className={`tnum aspect-square rounded-xl text-lg font-bold transition active:scale-95 ${
-              correct === i
-                ? "bg-accent text-accent-ink"
-                : "bg-surface-2 text-ink hover:bg-surface-3"
-            }`}
-          >
-            {i}
-          </button>
-        ))}
-      </div>
+      {markable ? (
+        <p className="tnum mt-4 text-center text-sm">
+          {unmarked > 0 ? (
+            <span className="text-ink-soft">
+              あと{unmarked}問、○か×をつけてね
+            </span>
+          ) : (
+            <span className="font-semibold text-ink">
+              {markedCorrect} / {problemCount}問 正解
+            </span>
+          )}
+        </p>
+      ) : (
+        <>
+          <p className="mt-5 text-sm font-semibold text-ink">正解した数は？</p>
+          <div className="mt-2 grid grid-cols-6 gap-2">
+            {Array.from({ length: problemCount + 1 }, (_, i) => (
+              <button
+                key={i}
+                onClick={() => setPicked(i)}
+                className={`tnum aspect-square rounded-xl text-lg font-bold transition active:scale-95 ${
+                  picked === i
+                    ? "bg-accent text-accent-ink"
+                    : "bg-surface-2 text-ink hover:bg-surface-3"
+                }`}
+              >
+                {i}
+              </button>
+            ))}
+          </div>
+        </>
+      )}
 
       <NoteField value={note} onChange={setNote} />
 
@@ -194,7 +255,14 @@ export function ResultEntryDialog({
         <Button
           className="flex-1"
           disabled={correct === null || saving}
-          onClick={() => correct !== null && onSave(correct, note.trim())}
+          onClick={() =>
+            correct !== null &&
+            onSave(
+              correct,
+              note.trim(),
+              markable ? (marks as boolean[]) : null,
+            )
+          }
         >
           {saving ? "保存中…" : "記録する"}
         </Button>

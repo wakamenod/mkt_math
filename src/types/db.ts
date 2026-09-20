@@ -27,6 +27,16 @@ type ExerciseSetRow = {
   updated_at: string;
 };
 
+/**
+ * 小問1つぶんの正誤。`sessions.answers` の要素。
+ * label は記録した時点の小問番号（"(1)" など）を焼き付けたもの。
+ * 記録より前のデータや、後から埋めたものには label が無い。
+ */
+export type SessionAnswer = {
+  label?: string;
+  correct: boolean;
+};
+
 type SessionRow = {
   id: string;
   exercise_set_id: string;
@@ -41,6 +51,12 @@ type SessionRow = {
   updated_at: string;
   /** JST の生成列。日次集計・ストリークはすべてこれを基準にする。 */
   study_date: string;
+  /**
+   * 小問ごとの正誤。null は「小問単位の記録なし」。
+   * 長さは problem_count_snapshot と一致し、correct_count は
+   * DB のトリガでこの配列から導出される（両者はずれない）。
+   */
+  answers: SessionAnswer[] | null;
 };
 
 type VideoSessionRow = {
@@ -103,10 +119,12 @@ export type Database = {
           | "study_date"
           | "created_by"
           | "note"
+          | "answers"
         > & {
           id?: string;
           created_by?: string;
           note?: string | null;
+          answers?: SessionAnswer[] | null;
         };
         Update: Partial<SessionRow>;
         Relationships: [];

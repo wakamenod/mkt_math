@@ -339,6 +339,133 @@ export function improvements(sessions: SessionWithSet[]): ImprovementStat[] {
 }
 
 /* ------------------------------------------------------------------ *
+ * 小問ごとの成績
+ *
+ * sessions.answers を持つ回だけを見る。answers が null の回
+ * （問題文を起こしていない大分類や、この機能より前の記録）は、正解数は
+ * 分かっても「どれを間違えたか」が分からないので黙って除く。
+ * 回番号は answers の有無によらず通しで数える。attemptSeries と揃えないと、
+ * 表の「3回目」とグラフの「3回目」が別の回を指してしまうため。
+ * ------------------------------------------------------------------ */
+
+export interface ProblemAttempt {
+  /** その練習問題を解いた通算の回数（1 始まり）。 */
+  attempt: number;
+  date: IsoDate;
+  correct: boolean;
+  sessionId: string;
+}
+
+export interface ProblemStat {
+  /** 0 始まりの小問の位置。 */
+  index: number;
+  /** 記録した時点の小問番号。焼き付けていない記録では null。 */
+  label: string | null;
+  attempts: ProblemAttempt[];
+  attemptCount: number;
+  correctCount: number;
+  accuracy: number | null;
+  /** 直近で正解したか。記録が無ければ null。 */
+  latestCorrect: boolean | null;
+}
+
+/** ある練習問題の、小問ごとの成績。小問を記録した回だけが対象。 */
+export function problemStats(
+  sessions: SessionWithSet[],
+  exerciseSetId: string,
+): ProblemStat[] {
+  const recorded = sessions
+    .filter((s) => s.exercise_set_id === exerciseSetId)
+    .sort((a, b) => a.started_at.localeCompare(b.started_at))
+    .map((session, i) => ({ attempt: i + 1, answers: session.answers, session }))
+    .filter(
+      (r): r is typeof r & { answers: NonNullable<typeof r.answers> } =>
+        r.answers != null && r.answers.length > 0,
+    );
+
+  const width = recorded.reduce((w, r) => Math.max(w, r.answers.length), 0);
+
+  return Array.from({ length: width }, (_, index) => {
+    const attempts: ProblemAttempt[] = [];
+    let label: string | null = null;
+    for (const r of recorded) {
+      const answer = r.answers[index];
+      // 問題数を後から増やした場合、古い回にはこの小問が無い。詰めずに空ける。
+      if (!answer) continue;
+      if (answer.label) label = answer.label;
+      attempts.push({
+        attempt: r.attempt,
+        date: r.session.study_date,
+        correct: answer.correct,
+        sessionId: r.session.id,
+      });
+    }
+    const correctCount = attempts.filter((a) => a.correct).length;
+    return {
+      index,
+      label,
+      attempts,
+      attemptCount: attempts.length,
+      correctCount,
+      accuracy: attempts.length === 0 ? null : correctCount / attempts.length,
+      latestCorrect:
+        attempts.length === 0
+          ? null
+          : attempts[attempts.length - 1].correct,
+    };
+  });
+}
+
+export interface WeakProblem extends ProblemStat {
+  exerciseSetId: string;
+  setLabel: string;
+  number: number;
+  categoryName: string;
+  /** 1 未満であることが保証される（全問正解の小問は入らない）。 */
+  accuracy: number;
+}
+
+/**
+ * よく間違える小問。復習の入口として使う。
+ * 1回でも間違えていれば対象にする（練習問題単位の苦手ランキングと違い、
+ * 小問は母数が 1 問しかないのでノイズ除去の下限を設ける意味がない）。
+ * 同率なら、間違えた回数が多い（＝繰り返しつまずいている）ほうを上に出す。
+ */
+export function weakestProblems(
+  sessions: SessionWithSet[],
+  limit = 8,
+): WeakProblem[] {
+  const ids = new Set(
+    sessions.filter((s) => s.answers != null).map((s) => s.exercise_set_id),
+  );
+  const out: WeakProblem[] = [];
+  for (const id of ids) {
+    const set = sessions.find((s) => s.exercise_set_id === id)?.exercise_set;
+    if (!set) continue;
+    for (const p of problemStats(sessions, id)) {
+      if (p.accuracy === null || p.accuracy >= 1) continue;
+      out.push({
+        ...p,
+        accuracy: p.accuracy,
+        exerciseSetId: id,
+        setLabel: setLabel(set),
+        number: set.number,
+        categoryName: set.category.name,
+      });
+    }
+  }
+  return out
+    .sort(
+      (a, b) =>
+        a.accuracy - b.accuracy ||
+        b.attemptCount - a.attemptCount ||
+        a.number - b.number ||
+        a.index - b.index,
+    )
+    .slice(0, limit);
+}
+
+/* ------------------------------------------------------------------ *
  * カバレッジ（進捗）
  * ------------------------------------------------------------------ */
 

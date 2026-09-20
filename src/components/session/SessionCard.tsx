@@ -28,6 +28,17 @@ export function SessionCard({
           {formatIsoDateJp(session.study_date)} ·{" "}
           {formatDuration(session.duration_seconds)}
         </p>
+        {/* 小問ごとの記録がある回だけ、丸つけの並びをそのまま見せる。
+            どこで間違えたかは詳細ページで読む前提なので、ここでは形だけ。 */}
+        {session.answers && (
+          <p className="mt-1 flex flex-wrap gap-0.5 text-[10px] leading-none">
+            {session.answers.map((a, i) => (
+              <span key={i} className={a.correct ? "text-good" : "text-bad"}>
+                {a.correct ? "○" : "×"}
+              </span>
+            ))}
+          </p>
+        )}
         {session.note && (
           <p className="mt-1 truncate text-xs text-ink-faint">{session.note}</p>
         )}

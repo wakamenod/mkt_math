@@ -72,39 +72,110 @@ export function ProblemSheet({ set }: { set: ProblemSet }) {
   );
 }
 
+/** 答え合わせの ○×。null は「まだ付けていない」。 */
+export type Mark = boolean | null;
+
+/**
+ * 小問1つぶんの ○×。
+ * トグル1つ（押すたびに ○ ⇄ ×）にはしない。未入力と × が見分けられなくなり、
+ * 押し忘れがそのまま不正解として記録されてしまうため、必ず2つ並べる。
+ */
+function MarkButtons({
+  value,
+  onChange,
+}: {
+  value: Mark;
+  onChange: (correct: boolean) => void;
+}) {
+  const base =
+    "flex size-10 items-center justify-center rounded-xl text-lg font-bold transition active:scale-95";
+  return (
+    <div className="flex shrink-0 gap-1.5">
+      <button
+        type="button"
+        aria-label="正解"
+        aria-pressed={value === true}
+        onClick={() => onChange(true)}
+        className={`${base} ${
+          value === true
+            ? "bg-good text-accent-ink"
+            : "bg-surface-3 text-ink-faint hover:text-ink-soft"
+        }`}
+      >
+        ○
+      </button>
+      <button
+        type="button"
+        aria-label="不正解"
+        aria-pressed={value === false}
+        onClick={() => onChange(false)}
+        className={`${base} ${
+          value === false
+            ? "bg-bad text-accent-ink"
+            : "bg-surface-3 text-ink-faint hover:text-ink-soft"
+        }`}
+      >
+        ×
+      </button>
+    </div>
+  );
+}
+
 /**
  * 答え一覧（全部解き終わったあとに見る面）。
  * 問題文も小さく添える。番号だけだとどれの答えか分からなくなるため。
+ *
+ * marks / onToggle を渡すと、丸つけをしながら小問ごとに ○× を付ける面になる。
+ * 正解数は付けた ○ の数がそのまま答えなので、別に数えて入力する手間がなくなる。
  */
-export function AnswerSheet({ set }: { set: ProblemSet }) {
+export function AnswerSheet({
+  set,
+  marks,
+  onToggle,
+}: {
+  set: ProblemSet;
+  marks?: Mark[];
+  onToggle?: (index: number, correct: boolean) => void;
+}) {
+  const marking = marks != null && onToggle != null;
   return (
     <ol className="space-y-3">
       {set.problems.map((p, i) => (
         <li
           key={i}
-          className="rounded-control bg-surface-2 px-3 py-2 text-ink"
+          className="flex items-center gap-3 rounded-control bg-surface-2 px-3 py-2 text-ink"
         >
-          <div className="flex gap-1">
-            <Label>{p.label}</Label>
-            <div className="min-w-0 flex-1 overflow-x-auto text-xs text-ink-soft">
-              {/* 文章題は全文を繰り返さない。どれの答えかが分かれば足りる。 */}
-              <MathText className={p.body.length > LONG ? "line-clamp-2" : ""}>
-                {p.body}
-              </MathText>
+          <div className="min-w-0 flex-1">
+            <div className="flex gap-1">
+              <Label>{p.label}</Label>
+              <div className="min-w-0 flex-1 overflow-x-auto text-xs text-ink-soft">
+                {/* 文章題は全文を繰り返さない。どれの答えかが分かれば足りる。 */}
+                <MathText
+                  className={p.body.length > LONG ? "line-clamp-2" : ""}
+                >
+                  {p.body}
+                </MathText>
+              </div>
             </div>
-          </div>
-          <div className="mt-1 flex gap-1">
-            <span className="w-11 shrink-0 text-sm font-semibold text-good">
-              答
-            </span>
-            <div className="min-w-0 flex-1 overflow-x-auto text-sm font-semibold">
-              <MathText>{p.answer}</MathText>
+            <div className="mt-1 flex gap-1">
+              <span className="w-11 shrink-0 text-sm font-semibold text-good">
+                答
+              </span>
+              <div className="min-w-0 flex-1 overflow-x-auto text-sm font-semibold">
+                <MathText>{p.answer}</MathText>
+              </div>
             </div>
+            {p.hint && (
+              <p className="mt-1 pl-11 text-xs text-ink-faint">
+                <MathText>{p.hint}</MathText>
+              </p>
+            )}
           </div>
-          {p.hint && (
-            <p className="mt-1 pl-11 text-xs text-ink-faint">
-              <MathText>{p.hint}</MathText>
-            </p>
+          {marking && (
+            <MarkButtons
+              value={marks[i] ?? null}
+              onChange={(correct) => onToggle(i, correct)}
+            />
           )}
         </li>
       ))}

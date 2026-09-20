@@ -18,6 +18,7 @@ import {
   useVideoSessions,
 } from "../hooks/queries";
 import { useStats } from "../stats/useStats";
+import type { WeakProblem } from "../stats/selectors";
 import { formatRate, formatTotalDuration } from "../lib/format";
 import { EmptyState } from "../components/ui";
 
@@ -72,6 +73,48 @@ function ImprovementList({
           </li>
         );
       })}
+    </ul>
+  );
+}
+
+/**
+ * よく間違える小問。
+ * 問題文は出さない。ここに出すと KaTeX と全問題のテキストを
+ * ダッシュボードで読み込むことになるため、本文は詳細ページに任せる。
+ */
+function WeakProblemList({ items }: { items: WeakProblem[] }) {
+  if (items.length === 0) {
+    return (
+      <EmptyState
+        title="間違えた小問はまだありません"
+        hint="答え合わせで ○× を付けた回から集まります"
+      />
+    );
+  }
+  return (
+    <ul className="divide-y divide-line text-sm">
+      {items.map((p) => (
+        <li
+          key={`${p.exerciseSetId}-${p.index}`}
+          className="flex items-center gap-2 py-2"
+        >
+          <Link
+            to={`/sets/${p.exerciseSetId}`}
+            className="min-w-0 flex-1 truncate hover:underline"
+          >
+            {p.setLabel}
+            <span className="tnum ml-1.5 text-xs text-ink-faint">
+              {p.label ?? `${p.index + 1}`}
+            </span>
+          </Link>
+          <span className="tnum shrink-0 text-xs text-ink-faint">
+            {p.correctCount} / {p.attemptCount}回
+          </span>
+          <span className="tnum shrink-0 text-sm font-semibold text-bad">
+            {formatRate(p.accuracy)}
+          </span>
+        </li>
+      ))}
     </ul>
   );
 }
@@ -221,6 +264,12 @@ export function DashboardPage() {
                   data={stats.weakest}
                   onSelect={(id) => navigate(`/sets/${id}`)}
                 />
+              </Card>
+              <Card
+                title="よく間違える小問"
+                subtitle="答え合わせで ○× を付けた回から。タップで詳細へ"
+              >
+                <WeakProblemList items={stats.weakProblems} />
               </Card>
               <Card
                 title="繰り返しての伸び"

@@ -3,6 +3,8 @@ import type { SessionWithSet, ExerciseSetWithCategory } from "../types/domain";
 import {
   accuracy,
   attemptSeries,
+  problemStats,
+  weakestProblems,
   latestAttempt,
   byCategory,
   byExerciseSet,
@@ -27,6 +29,8 @@ function session(p: {
   seconds: number;
   date: string;
   category?: typeof CAT;
+  /** 小問ごとの正誤。渡すと answers を焼き付ける（正解数もこれに合わせる）。 */
+  answers?: boolean[];
 }): SessionWithSet {
   const cat = p.category ?? CAT;
   return {
@@ -35,13 +39,18 @@ function session(p: {
     started_at: `${p.date}T01:00:00Z`,
     ended_at: `${p.date}T01:10:00Z`,
     duration_seconds: p.seconds,
-    correct_count: p.correct,
+    correct_count: p.answers
+      ? p.answers.filter(Boolean).length
+      : p.correct,
     problem_count_snapshot: p.problems,
     note: null,
     created_by: "u1",
     created_at: `${p.date}T01:10:00Z`,
     updated_at: `${p.date}T01:10:00Z`,
     study_date: p.date,
+    answers:
+      p.answers?.map((correct, i) => ({ label: `(${i + 1})`, correct })) ??
+      null,
     exercise_set: {
       id: p.setId,
       number: p.number,
@@ -332,5 +341,136 @@ describe("ヒートマップ", () => {
     );
     expect(h.find((d) => d.date === "2026-09-14")!.level).toBe(1);
     expect(h.find((d) => d.date === "2026-09-15")!.level).toBe(4);
+  });
+});
+
+describe("小問ごとの成績", () => {
+  it("小問を記録した回だけを並べ、回番号は通しで数える", () => {
+    const stats = problemStats(
+      [
+        // 1回目は小問の記録なし（この機能より前の記録）
+        session({
+          setId: "e1",
+          number: 1,
+          problems: 3,
+          correct: 1,
+          seconds: 60,
+          date: "2026-09-13",
+        }),
+        session({
+          setId: "e1",
+          number: 1,
+          problems: 3,
+          correct: 0,
+          seconds: 60,
+          date: "2026-09-14",
+          answers: [true, false, true],
+        }),
+        session({
+          setId: "e1",
+          number: 1,
+          problems: 3,
+          correct: 0,
+          seconds: 60,
+          date: "2026-09-15",
+          answers: [true, false, false],
+        }),
+      ],
+      "e1",
+    );
+
+    expect(stats).toHaveLength(3);
+    expect(stats[0].label).toBe("(1)");
+    expect(stats[0].accuracy).toBe(1);
+    // 記録のない1回目は飛ばすが、番号は 2・3 のまま（グラフの「何回目」と揃える）
+    expect(stats[1].attempts.map((a) => a.attempt)).toEqual([2, 3]);
+    expect(stats[1].accuracy).toBe(0);
+    expect(stats[2].accuracy).toBe(0.5);
+    expect(stats[2].latestCorrect).toBe(false);
+  });
+
+  it("小問の記録が1つも無ければ空", () => {
+    const stats = problemStats(
+      [
+        session({
+          setId: "e1",
+          number: 1,
+          problems: 3,
+          correct: 3,
+          seconds: 60,
+          date: "2026-09-13",
+        }),
+      ],
+      "e1",
+    );
+    expect(stats).toEqual([]);
+  });
+
+  it("問題数を後から増やしても、古い回の小問はずれない", () => {
+    const stats = problemStats(
+      [
+        session({
+          setId: "e1",
+          number: 1,
+          problems: 2,
+          correct: 0,
+          seconds: 60,
+          date: "2026-09-14",
+          answers: [true, false],
+        }),
+        session({
+          setId: "e1",
+          number: 1,
+          problems: 3,
+          correct: 0,
+          seconds: 60,
+          date: "2026-09-15",
+          answers: [true, false, false],
+        }),
+      ],
+      "e1",
+    );
+    expect(stats).toHaveLength(3);
+    expect(stats[2].attemptCount).toBe(1); // 3問目は2回目にしか無い
+    expect(stats[0].attemptCount).toBe(2);
+  });
+
+  it("よく間違える小問は、全問正解のものを除いて正答率の低い順", () => {
+    const sessions = [
+      session({
+        setId: "e1",
+        number: 1,
+        problems: 3,
+        correct: 0,
+        seconds: 60,
+        date: "2026-09-14",
+        answers: [true, false, false],
+      }),
+      session({
+        setId: "e1",
+        number: 1,
+        problems: 3,
+        correct: 0,
+        seconds: 60,
+        date: "2026-09-15",
+        answers: [true, true, false],
+      }),
+      session({
+        setId: "e2",
+        number: 2,
+        problems: 2,
+        correct: 0,
+        seconds: 60,
+        date: "2026-09-15",
+        answers: [true, true],
+      }),
+    ];
+    const weak = weakestProblems(sessions);
+
+    // 常に正解の小問（(1)・練習問題2 の全部）は入らない
+    expect(weak).toHaveLength(2);
+    expect(weak[0]).toMatchObject({ label: "(3)", accuracy: 0, number: 1 });
+    expect(weak[1]).toMatchObject({ label: "(2)", accuracy: 0.5 });
+    expect(weak[0].setLabel).toBe("代数1 練習問題1");
   });
 });

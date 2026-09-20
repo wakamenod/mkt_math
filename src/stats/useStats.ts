@@ -18,6 +18,7 @@ import {
   studyDates,
   summarize,
   timeBreakdown,
+  weakestProblems,
   weakestSets,
 } from "./selectors";
 
@@ -44,6 +45,7 @@ export function useStats(
       categoryTrend: accuracyByCategoryOverTime(sessions),
       exerciseSets: byExerciseSet(sessions),
       weakest: weakestSets(sessions),
+      weakProblems: weakestProblems(sessions),
       improvements: improvements(sessions),
       coverage: coverage(sets, sessions),
       heatmap: heatmap(sessions, videos),

@@ -1,5 +1,7 @@
 import type { Database } from "./db";
 
+export type { SessionAnswer } from "./db";
+
 export type Category = Database["public"]["Tables"]["categories"]["Row"];
 export type ExerciseSet = Database["public"]["Tables"]["exercise_sets"]["Row"];
 export type Session = Database["public"]["Tables"]["sessions"]["Row"];
