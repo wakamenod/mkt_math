@@ -11,7 +11,15 @@ import { AnswerSheet, ProblemSheet } from "../components/problems";
 import { Button, Card, ErrorNote, Spinner } from "../components/ui";
 import { useAuth } from "../auth/useAuth";
 import { useTheme } from "../theme/useTheme";
-import { useExerciseSets, useSessions } from "../hooks/queries";
+import {
+  useExerciseSets,
+  useQuestClears,
+  useSessions,
+  useVideoSessions,
+} from "../hooks/queries";
+import { useQuestSync } from "../hooks/useQuestSync";
+import { DailyQuests } from "../components/quest/DailyQuests";
+import { dailyQuests } from "../stats/quest";
 import { useCreateSession, useCreateVideoSession } from "../hooks/mutations";
 import {
   usePersistentTimer,
@@ -58,6 +66,10 @@ export function StudyPage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const sets = useExerciseSets();
   const sessions = useSessions();
+  const videos = useVideoSessions();
+  const clears = useQuestClears();
+  // 解き終えた直後に達成が記録され、その場でチェックが付く
+  useQuestSync();
   const createSession = useCreateSession();
   const createVideoSession = useCreateVideoSession();
   const timer = usePersistentTimer();
@@ -328,9 +340,24 @@ export function StudyPage() {
   }
 
   // --- 何をするか選ぶ ---
+  const todaysQuests = quest
+    ? dailyQuests(
+        sessions.data ?? [],
+        videos.data ?? [],
+        sets.data ?? [],
+        clears.data ?? [],
+      )
+    : [];
+
   return (
     <>
       <PageTitle>{quest ? "本日のクエスト" : "今日は何をする？"}</PageTitle>
+
+      {todaysQuests.length > 0 && (
+        <div className="mb-4">
+          <DailyQuests quests={todaysQuests} />
+        </div>
+      )}
 
       <button
         onClick={() => setSearchParams({ video: "1" })}

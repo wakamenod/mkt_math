@@ -4,6 +4,7 @@ import { fetchCategories } from "../api/categories";
 import { fetchExerciseSets } from "../api/exerciseSets";
 import { fetchAllSessions } from "../api/sessions";
 import { fetchAllVideoSessions } from "../api/videoSessions";
+import { fetchAllQuestClears } from "../api/questClears";
 
 export function useCategories() {
   return useQuery({ queryKey: qk.categories, queryFn: fetchCategories });
@@ -22,4 +23,8 @@ export function useVideoSessions() {
     queryKey: qk.videoSessions,
     queryFn: fetchAllVideoSessions,
   });
+}
+
+export function useQuestClears() {
+  return useQuery({ queryKey: qk.questClears, queryFn: fetchAllQuestClears });
 }

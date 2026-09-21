@@ -16,4 +16,5 @@ export const qk = {
   exerciseSets: ["exercise_sets"] as const,
   sessions: ["sessions"] as const,
   videoSessions: ["video_sessions"] as const,
+  questClears: ["quest_clears"] as const,
 };

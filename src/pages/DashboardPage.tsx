@@ -14,9 +14,12 @@ import { QuestStatusPanel } from "../components/quest/QuestStatusPanel";
 import { useTheme } from "../theme/useTheme";
 import {
   useExerciseSets,
+  useQuestClears,
   useSessions,
   useVideoSessions,
 } from "../hooks/queries";
+import { useQuestSync } from "../hooks/useQuestSync";
+import { questProfile } from "../stats/quest";
 import { useStats } from "../stats/useStats";
 import type { WeakProblem } from "../stats/selectors";
 import { formatRate, formatTotalDuration } from "../lib/format";
@@ -126,6 +129,9 @@ export function DashboardPage() {
   const sessions = useSessions();
   const videos = useVideoSessions();
   const sets = useExerciseSets();
+  const clears = useQuestClears();
+  // 達成の書き漏らしをここで埋める（記録は sessions から毎回導ける）
+  useQuestSync();
   const stats = useStats(
     sessions.data ?? [],
     videos.data ?? [],
@@ -148,7 +154,7 @@ export function DashboardPage() {
       {quest && (
         <div className="mb-3">
           <QuestStatusPanel
-            problemCount={summary.problemCount}
+            profile={questProfile(sessions.data ?? [], clears.data ?? [])}
             accuracy={summary.accuracy}
             streak={streak.current}
             totalSeconds={time.totalSeconds}

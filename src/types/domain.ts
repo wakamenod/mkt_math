@@ -1,6 +1,6 @@
 import type { Database } from "./db";
 
-export type { SessionAnswer } from "./db";
+export type { SessionAnswer, QuestStat } from "./db";
 
 export type Category = Database["public"]["Tables"]["categories"]["Row"];
 export type ExerciseSet = Database["public"]["Tables"]["exercise_sets"]["Row"];
@@ -12,6 +12,10 @@ export type VideoSession =
   Database["public"]["Tables"]["video_sessions"]["Row"];
 export type NewVideoSession =
   Database["public"]["Tables"]["video_sessions"]["Insert"];
+
+export type QuestClear = Database["public"]["Tables"]["quest_clears"]["Row"];
+export type NewQuestClear =
+  Database["public"]["Tables"]["quest_clears"]["Insert"];
 
 /** 練習問題にカテゴリをぶら下げた形（一覧・セレクタ用）。 */
 export interface ExerciseSetWithCategory extends ExerciseSet {

@@ -4,9 +4,11 @@ import * as categoriesApi from "../api/categories";
 import * as setsApi from "../api/exerciseSets";
 import * as sessionsApi from "../api/sessions";
 import * as videoApi from "../api/videoSessions";
+import * as questApi from "../api/questClears";
 import type {
   Category,
   ExerciseSet,
+  NewQuestClear,
   NewSession,
   NewVideoSession,
   Session,
@@ -55,6 +57,13 @@ export const useDeleteVideoSession = () =>
   useInvalidating(
     (id: string) => videoApi.deleteVideoSession(id),
     [qk.videoSessions],
+  );
+
+/** しれんの達成を記録する。失敗しても次の計算で埋まるので best-effort でよい。 */
+export const useRecordQuestClears = () =>
+  useInvalidating(
+    (rows: NewQuestClear[]) => questApi.insertQuestClears(rows),
+    [qk.questClears],
   );
 
 export const useCreateCategory = () =>

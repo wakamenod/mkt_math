@@ -72,6 +72,24 @@ type VideoSessionRow = {
   study_date: string;
 };
 
+/** しれんが伸ばすステータス。 */
+export type QuestStat = "power" | "wisdom" | "speed";
+
+type QuestClearRow = {
+  id: string;
+  /** JST。sessions.study_date と同じ基準。 */
+  quest_date: string;
+  quest_id: string;
+  /** 達成時点の表示名。しれんを改名・廃止しても履歴が読めるように焼き付ける。 */
+  label: string;
+  stat: QuestStat;
+  /** 達成時点の配点。後から配点を変えても過去の経験値は動かない。 */
+  exp: number;
+  session_id: string | null;
+  created_by: string;
+  created_at: string;
+};
+
 export type Database = {
   public: {
     Tables: {
@@ -107,6 +125,19 @@ export type Database = {
           note?: string | null;
         };
         Update: Partial<VideoSessionRow>;
+        Relationships: [];
+      };
+      quest_clears: {
+        Row: QuestClearRow;
+        Insert: Omit<
+          QuestClearRow,
+          "id" | "created_at" | "created_by" | "session_id"
+        > & {
+          id?: string;
+          created_by?: string;
+          session_id?: string | null;
+        };
+        Update: Partial<QuestClearRow>;
         Relationships: [];
       };
       sessions: {
