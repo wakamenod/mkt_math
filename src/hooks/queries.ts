@@ -5,6 +5,7 @@ import { fetchExerciseSets } from "../api/exerciseSets";
 import { fetchAllSessions } from "../api/sessions";
 import { fetchAllVideoSessions } from "../api/videoSessions";
 import { fetchAllQuestClears } from "../api/questClears";
+import { fetchAllBadges } from "../api/badges";
 
 export function useCategories() {
   return useQuery({ queryKey: qk.categories, queryFn: fetchCategories });
@@ -27,4 +28,8 @@ export function useVideoSessions() {
 
 export function useQuestClears() {
   return useQuery({ queryKey: qk.questClears, queryFn: fetchAllQuestClears });
+}
+
+export function useBadges() {
+  return useQuery({ queryKey: qk.badges, queryFn: fetchAllBadges });
 }

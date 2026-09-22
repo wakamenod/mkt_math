@@ -17,4 +17,5 @@ export const qk = {
   sessions: ["sessions"] as const,
   videoSessions: ["video_sessions"] as const,
   questClears: ["quest_clears"] as const,
+  badges: ["badges"] as const,
 };

@@ -13,6 +13,9 @@ export type VideoSession =
 export type NewVideoSession =
   Database["public"]["Tables"]["video_sessions"]["Insert"];
 
+export type Badge = Database["public"]["Tables"]["badges"]["Row"];
+export type NewBadge = Database["public"]["Tables"]["badges"]["Insert"];
+
 export type QuestClear = Database["public"]["Tables"]["quest_clears"]["Row"];
 export type NewQuestClear =
   Database["public"]["Tables"]["quest_clears"]["Insert"];

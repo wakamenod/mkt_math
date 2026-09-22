@@ -5,9 +5,11 @@ import * as setsApi from "../api/exerciseSets";
 import * as sessionsApi from "../api/sessions";
 import * as videoApi from "../api/videoSessions";
 import * as questApi from "../api/questClears";
+import * as badgesApi from "../api/badges";
 import type {
   Category,
   ExerciseSet,
+  NewBadge,
   NewQuestClear,
   NewSession,
   NewVideoSession,
@@ -65,6 +67,12 @@ export const useRecordQuestClears = () =>
     (rows: NewQuestClear[]) => questApi.insertQuestClears(rows),
     [qk.questClears],
   );
+
+/** 取ったバッジを記録する。しれんと同じく best-effort。 */
+export const useRecordBadges = () =>
+  useInvalidating((rows: NewBadge[]) => badgesApi.insertBadges(rows), [
+    qk.badges,
+  ]);
 
 export const useCreateCategory = () =>
   useInvalidating(

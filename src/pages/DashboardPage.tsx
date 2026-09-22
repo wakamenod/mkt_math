@@ -13,11 +13,14 @@ import { StudyEntryList } from "../components/session/StudyEntryList";
 import { QuestStatusPanel } from "../components/quest/QuestStatusPanel";
 import { useTheme } from "../theme/useTheme";
 import {
+  useBadges,
   useExerciseSets,
   useQuestClears,
   useSessions,
   useVideoSessions,
 } from "../hooks/queries";
+import { BadgeShelf } from "../components/quest/BadgeShelf";
+import { badgeShelf } from "../stats/badges";
 import { useQuestSync } from "../hooks/useQuestSync";
 import { questProfile } from "../stats/quest";
 import { useStats } from "../stats/useStats";
@@ -130,6 +133,7 @@ export function DashboardPage() {
   const videos = useVideoSessions();
   const sets = useExerciseSets();
   const clears = useQuestClears();
+  const badges = useBadges();
   // 達成の書き漏らしをここで埋める（記録は sessions から毎回導ける）
   useQuestSync();
   const stats = useStats(
@@ -285,6 +289,21 @@ export function DashboardPage() {
               </Card>
             </div>
           </>
+        )}
+
+        {quest && (
+          <Card
+            title="バッジ"
+            subtitle="講義ビデオを見て集める。じょうけんは全部出してある"
+          >
+            <BadgeShelf
+              badges={badgeShelf(
+                sessions.data ?? [],
+                videos.data ?? [],
+                badges.data ?? [],
+              )}
+            />
+          </Card>
         )}
 
         <Card

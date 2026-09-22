@@ -90,6 +90,17 @@ type QuestClearRow = {
   created_at: string;
 };
 
+type BadgeRow = {
+  id: string;
+  badge_id: string;
+  /** 獲得時点の名前。改名・廃止しても手元のバッジは名前を保つ。 */
+  label: string;
+  /** 獲得した日（JST）。過去から遡って埋めるので今日とは限らない。 */
+  earned_on: string;
+  created_by: string;
+  created_at: string;
+};
+
 export type Database = {
   public: {
     Tables: {
@@ -125,6 +136,15 @@ export type Database = {
           note?: string | null;
         };
         Update: Partial<VideoSessionRow>;
+        Relationships: [];
+      };
+      badges: {
+        Row: BadgeRow;
+        Insert: Omit<BadgeRow, "id" | "created_at" | "created_by"> & {
+          id?: string;
+          created_by?: string;
+        };
+        Update: Partial<BadgeRow>;
         Relationships: [];
       };
       quest_clears: {
