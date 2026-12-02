@@ -23,10 +23,11 @@
    - `supabase/migrations/20260920000002_quest_clears.sql`
    - `supabase/migrations/20260921000001_badges.sql`
    - `supabase/seed/seed_daisu1.sql`
-3. 検証: 代数1の問題数合計が **101** になること。
+   - `supabase/seed/seed_daisu2.sql`
+3. 検証: 問題数の合計が代数1は **101**、代数2は **48** になること。
    ```sql
-   select sum(problem_count) from public.exercise_sets es
-     join public.categories c on c.id = es.category_id where c.name = '代数1';
+   select c.name, sum(es.problem_count) from public.exercise_sets es
+     join public.categories c on c.id = es.category_id group by c.name order by c.name;
    ```
 4. Authentication → Users から自分のアカウントを手動で作成する。
 5. Authentication → Sign In / Providers で **新規サインアップを無効化**する。
@@ -43,7 +44,7 @@ npm run dev
 #### 本番に繋がずに動かす（ローカル Supabase）
 
 記録を書き込みながら試すときは、本番ではなくローカルの Supabase を使う。
-Docker が要る。`supabase/migrations` の4本と `supabase/seed/seed_daisu1.sql` は
+Docker が要る。`supabase/migrations` と `supabase/seed/*.sql` は
 起動時に自動で適用される。
 
 ```bash
@@ -121,11 +122,21 @@ curl -X POST "http://127.0.0.1:54421/auth/v1/signup" \
 - **問題文もスタートを押してから出す**。スタート前の画面に出しておくと、時計が
   動いていない間に読んで（あるいは解いて）しまえるので、計測した時間が実際に
   かかった時間より短く出る。問題が見えるのは時計が動いている画面だけにする。
-- **練習問題の本文は静的データ**（`src/content/problems.ts`）。PDF「中１数学 代数全解説」から
-  起こしたもので、DB には入れない。問題文は記録ではないので、マスタ（`exercise_sets`）と
+- **練習問題の本文は静的データ**（`src/content/problems.ts`）。PDF「中１数学 代数全解説」
+  「中２数学 代数全解説」から起こしたもので、DB には入れない。問題文は記録ではないので、マスタ（`exercise_sets`）と
   混ぜると「正答率の集計対象」と「表示用テキスト」が同じテーブルに同居してしまう。
   ただし**表示している小問の数と、記録に使う `problem_count` がずれると画面が嘘をつく**ので、
-  `problems.test.ts` が seed SQL を直接読んで突き合わせている（合計 101 問）。
+  `problems.test.ts` が seed SQL を直接読んで突き合わせている（代数1は 101 問、代数2は 48 問）。
+  中２の PDF にある「練習問題A・B」は中１と同じ問題なので登録していない。重複して
+  登録すると、同じ問題の記録が2か所に分かれて正答率も反復回数も分散してしまう。
+  なお元の PDF には解答が載っていないので、**答えとヒントは解いて書いたもの**。
+  答えの正しさは機械では検証できないため、ここだけは人が読んで確かめている。
+- **グラフをかく問題の図は SVG をデータから描く**（`src/components/problems/Graph.tsx`）。
+  「どこを見て合っていると判断するか」は言葉だけでは伝わらないが、画像ファイルにすると
+  テーマごとに明るい面・暗い面の2枚が必要になり、中身をテストで検証もできない。
+  そこで `problems.ts` には**何を描くか**（直線・双曲線・点・線分）だけを持たせ、描画は
+  SVG に任せる。色はすべて CSS 変数から取るので、テーマを切り替えると図の色も変わる。
+  図は**言葉の答えを置き換えず、その下に添える**（図だけでは丸つけの基準にならない）。
 - **数式は KaTeX**。データ側は `$...$` で囲んだ文字列にしておき、`MathText` が描画する。
   問題文は「日本語の中に数式が混ざったもの」がほとんどなので、文と式を別の配列に
   分けるより読みやすい。KaTeX は色を指定しないので、テーマを変えても数式だけ

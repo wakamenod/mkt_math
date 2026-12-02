@@ -1,6 +1,7 @@
 import { useState } from "react";
 import type { Problem, ProblemSet } from "../../content/problems";
 import { MathText } from "../math/MathText";
+import { Graph } from "./Graph";
 import { Button, Card } from "../ui";
 
 /**
@@ -169,6 +170,12 @@ export function AnswerSheet({
               <p className="mt-1 pl-11 text-xs text-ink-faint">
                 <MathText>{p.hint}</MathText>
               </p>
+            )}
+            {/* 図は言葉の答えの下に添える（言葉だけ・図だけでは丸つけの基準が伝わらない） */}
+            {p.figure && (
+              <div className="mt-1.5 pl-11">
+                <Graph figure={p.figure} />
+              </div>
             )}
           </div>
           {marking && (
